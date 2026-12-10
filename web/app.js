@@ -1,5 +1,16 @@
 'use strict';
 
+// Identificador unico: crypto.randomUUID() solo existe en HTTPS o localhost.
+// Esta version tambien funciona sobre HTTP (por ejemplo, en Elastic Beanstalk).
+function nuevoId() {
+  if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  const b = new Uint8Array(16);
+  (window.crypto || {}).getRandomValues ? crypto.getRandomValues(b) : b.forEach((_, i) => { b[i] = Math.floor(Math.random() * 256); });
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  return h.slice(0,8) + '-' + h.slice(8,12) + '-' + h.slice(12,16) + '-' + h.slice(16,20) + '-' + h.slice(20);
+}
+
 const API = '/api/v1';
 const MAX_BOLETOS = 8;
 const VISTAS = ['boletos', 'mis-boletos', 'cajas', 'en-vivo'];
@@ -220,7 +231,7 @@ async function comprar(ev) {
   if (!nombre) { campo.focus(); return; }
   Guardado.escribir('nombre', nombre);
 
-  const item = { llave: crypto.randomUUID(), nombre, boletos: S.cantidad, creada: Date.now() };
+  const item = { llave: nuevoId(), nombre, boletos: S.cantidad, creada: Date.now() };
   $('#btn-comprar').disabled = true;
   try {
     const r = await enviarCompra(item);
@@ -542,7 +553,7 @@ async function simularFila() {
   try {
     const base = S.compras.size;
     const respuestas = await Promise.all(Array.from({ length: 8 }, (_, i) => enviarCompra({
-      llave: crypto.randomUUID(),
+      llave: nuevoId(),
       nombre: NOMBRES[(base + i) % NOMBRES.length] + (base + i >= NOMBRES.length ? ' ' + (Math.floor((base + i) / NOMBRES.length) + 1) : ''),
       boletos: 3,
     })));
